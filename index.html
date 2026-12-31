@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <link rel="apple-touch-icon" href="./icon-192.png">
+   <link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#101827">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FinControl"> 
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FinControl</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101722;color:#f3f6fa;font:15px Arial,sans-serif;padding-bottom:80px}
+header{background:#1a2a3d;padding:22px}
+header h1{margin:0 0 10px}
+header small,.muted{color:#9eacc0}
+.balance{font-size:32px;font-weight:bold}
+main{max-width:750px;margin:auto;padding:14px}
+.card{background:#1a2534;border:1px solid #2c3b50;border-radius:14px;padding:15px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.metric{font-size:20px;font-weight:bold;margin-top:7px}
+.green{color:#4cdda5}.red{color:#ff7889}
+h2{font-size:18px;margin:0 0 13px}
+button{border:0;border-radius:9px;padding:11px 13px;background:#83adff;color:#101722;font-weight:bold;cursor:pointer}
+.secondary{background:#2b3b50;color:white}
+.danger{background:#63313c;color:white}
+input,select{width:100%;padding:12px;margin:5px 0 12px;background:#101a27;border:1px solid #34445a;border-radius:9px;color:white;font-size:15px}
+label{display:block;color:#aab8ca;font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item{padding:12px 0;border-bottom:1px solid #304052}
+.item:last-child{border:0}
+.actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.tabs{position:fixed;bottom:0;left:0;right:0;background:#121d2b;display:flex;overflow-x:auto;padding:8px;z-index:5}
+.tabs button{background:transparent;color:#aab8ca;min-width:75px;font-size:11px;padding:8px 4px}
+.tabs button.active{color:#54e0aa;background:#253747}
+.tabs span{display:block;font-size:18px}
+.page{display:none}.page.active{display:block}
+.bar{height:8px;background:#34445a;border-radius:8px;margin:8px 0}
+.bar div{height:8px;background:#4cdda5;border-radius:8px}
+.empty{color:#9eacc0;text-align:center;padding:15px}
+.notice{background:#413820;color:#ffe1a0;padding:12px;border-radius:10px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+ <small>ТВОЇ ФІНАНСИ ПІД КОНТРОЛЕМ</small>
+ <h1>FinControl</h1>
+ <div class="balance" id="balance">₴0</div>
+ <small>Загальний баланс операцій</small>
+</header>
+
+<main>
+<section id="home" class="page active">
+ <div class="grid">
+  <div class="card"><small>Доходи за місяць</small><div class="metric green" id="income">₴0</div></div>
+  <div class="card"><small>Витрати за місяць</small><div class="metric red" id="expense">₴0</div></div>
+  <div class="card"><small>Залишок місяця</small><div class="metric" id="remaining">₴0</div></div>
+  <div class="card"><small>Денний ліміт</small><div class="metric" id="daily">₴0</div></div>
+ </div>
+ <div id="warning"></div>
+ <div class="card">
+  <h2>Швидкі дії</h2>
+  <div class="actions">
+   <button onclick="addTransaction('income')">＋ Дохід</button>
+   <button class="danger" onclick="addTransaction('expense')">－ Витрата</button>
+  </div>
+ </div>
+ <div class="card"><h2>Останні операції</h2><div id="recent"></div></div>
+ <div class="card"><h2>Мої цілі</h2><div id="homeGoals"></div></div>
+</section>
+
+<section id="operations" class="page">
+ <h2>Операції</h2>
+ <div class="card">
+  <div class="row"><b>Історія операцій</b><button onclick="addTransaction('income')">＋ Додати</button></div>
+  <div id="operationsList"></div>
+ </div>
+</section>
+
+<section id="payments" class="page">
+ <div class="row"><h2>Регулярні платежі</h2><button onclick="addRecurring()">＋</button></div>
+ <div class="card"><div id="paymentsList"></div></div>
+</section>
+
+<section id="goals" class="page">
+ <div class="row"><h2>Фінансові цілі</h2><button onclick="addGoal()">＋</button></div>
+ <div id="goalsList"></div>
+</section>
+
+<section id="debts" class="page">
+ <div class="row"><h2>Борги та позики</h2><button onclick="addDebt()">＋</button></div>
+ <div id="debtsList"></div>
+</section>
+
+<section id="capital" class="page">
+ <div class="row"><h2>Мій капітал</h2><button onclick="addAsset()">＋</button></div>
+ <div class="card">
+  <small>Чистий капітал</small>
+  <div class="metric" id="netWorth">₴0</div>
+  <div id="capitalInfo" class="muted"></div>
+ </div>
+ <div id="assetsList"></div>
+</section>
+
+<section id="calendar" class="page">
+ <div class="row"><h2>Фінансовий календар</h2><button onclick="addEvent()">＋</button></div>
+ <div class="card"><div id="eventsList"></div></div>
+</section>
+
+<section id="reports" class="page">
+ <h2>Звіти</h2>
+ <div class="card">
+  <label>Період</label>
+  <select id="period" onchange="renderReports()">
+   <option value="3">3 місяці</option>
+   <option value="6">6 місяців</option>
+   <option value="12">12 місяців</option>
+  </select>
+  <div id="reportList"></div>
+ </div>
+ <div class="card"><h2>Витрати за категоріями</h2><div id="categories"></div></div>
+</section>
+
+<section id="settings" class="page">
+ <h2>Налаштування</h2>
+ <div class="card">
+  <label>Валюта</label>
+  <select id="currency" onchange="changeCurrency()">
+   <option value="UAH">Гривня ₴</option>
+   <option value="USD">Долар $</option>
+   <option value="EUR">Євро €</option>
+  </select>
+ </div>
+ <div class="card">
+  <h2>Резервна копія</h2>
+  <button onclick="backup()">Завантажити копію</button>
+  <label>Відновити копію</label>
+  <input type="file" accept=".json" onchange="restore(event)">
+ </div>
+ <div class="notice">
+  Ця тестова версія зберігає дані локально в браузері. PIN, Face ID та хмарна синхронізація поки не підключені. Не очищай дані браузера без резервної копії.
+ </div>
+ <div class="card"><button class="danger" onclick="resetData()">Видалити всі дані</button></div>
+</section>
+</main>
+
+<nav class="tabs">
+ <button class="active" onclick="show('home',this)"><span>⌂</span>Головна</button>
+ <button onclick="show('operations',this)"><span>↕</span>Операції</button>
+ <button onclick="show('payments',this)"><span>↻</span>Платежі</button>
+ <button onclick="show('goals',this)"><span>◎</span>Цілі</button>
+ <button onclick="show('debts',this)"><span>⇄</span>Борги</button>
+ <button onclick="show('capital',this)"><span>▣</span>Капітал</button>
+ <button onclick="show('calendar',this)"><span>▦</span>Календар</button>
+ <button onclick="show('reports',this)"><span>▤</span>Звіти</button>
+ <button onclick="show('settings',this)"><span>⚙</span>Ще</button>
+</nav>
+
+<script>
+const KEY='fincontrol_data';
+let db=JSON.parse(localStorage.getItem(KEY)||'null')||{
+ tx:[],payments:[],goals:[],debts:[],assets:[],events:[],currency:'UAH'
+};
+const $=id=>document.getElementById(id);
+const today=()=>new Date().toISOString().slice(0,10);
+const month=()=>today().slice(0,7);
+const symbol=()=>({UAH:'₴',USD:'$',EUR:'€'}[db.currency]);
+const money=n=>symbol()+Number(n||0).toLocaleString('uk-UA',{maximumFractionDigits:2});
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function show(id,btn){
+ document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));
+ $(id).classList.add('active');
+ document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));
+ btn.classList.add('active');render();
+}
+function ask(title,fields,callback){
+ let form=document.createElement('form');
+ form.style='position:fixed;inset:5%;z-index:20;background:#1a2534;padding:20px;border-radius:15px;overflow:auto;box-shadow:0 0 0 100vh #000b';
+ form.innerHTML='<h2>'+title+'</h2>'+fields+
+ '<div class="actions"><button>Зберегти</button><button type="button" class="secondary" onclick="this.closest(\'form\').remove()">Скасувати</button></div>';
+ document.body.append(form);
+ form.onsubmit=e=>{
+  e.preventDefault();
+  callback(Object.fromEntries(new FormData(form)));
+  form.remove();
+ };
+}
+function input(name,label,type='text',value='',extra=''){
+ return '<label>'+label+'</label><input name="'+name+'" type="'+type+'" value="'+value+'" '+extra+' required>';
+}
+function addTransaction(type){
+ let cats=type==='income'?'Зарплата,Премія,Підробіток,Інше':'Продукти,Комунальні,Авто,Транспорт,Аліменти,Здоров’я,Покупки,Розваги,Кредити,Інше';
+ ask(type==='income'?'Новий дохід':'Нова витрата',
+ input('title','Назва')+
+ input('amount','Сума','number','', 'min="0.01" step="0.01"')+
+ '<label>Категорія</label><select name="category">'+cats.split(',').map(x=>'<option>'+x+'</option>').join('')+'</select>'+
+ input('date','Дата','date',today()),
+ f=>{db.tx.unshift({id:Date.now(),type,...f,amount:+f.amount});save()}
+ );
+}
+function addRecurring(id){
+ let x=db.payments.find(a=>a.id===id)||{};
+ ask('Регулярний платіж',
+ input('title','Назва','text',x.title||'')+
+ input('amount','Сума','number',x.amount||'','min="0.01" step="0.01"')+
+ input('category','Категорія','text',x.category||'Інше')+
+ input('due','Наступна дата','date',x.due||today())+
+ '<label>Повторення</label><select name="repeat"><option>Щомісяця</option><option>Щотижня</option><option>Щороку</option></select>',
+ f=>{let v={id:x.id||Date.now(),...f,amount:+f.amount,paid:x.paid||false};if(id)db.payments=db.payments.map(a=>a.id===id?v:a);else db.payments.push(v);save()}
+ );
+}
+function addGoal(id){
+ let x=db.goals.find(a=>a.id===id)||{};
+ ask('Фінансова ціль',
+ input('name','Назва цілі','text',x.name||'')+
+ input('target','Потрібна сума','number',x.target||'','min="1"')+
+ input('current','Вже накопичено','number',x.current||0,'min="0"')+
+ input('date','Бажана дата','date',x.date||today()),
+ f=>{let v={id:x.id||Date.now(),...f,target:+f.target,current:+f.current};if(id)db.goals=db.goals.map(a=>a.id===id?v:a);else db.goals.push(v);save()}
+ );
+}
+function addDebt(){
+ ask('Борг або позика',
+ input('name','Назва')+
+ '<label>Тип</label><select name="kind"><option value="owe">Я винен</option><option value="owed">Мені винні</option></select>'+
+ input('amount','Поточна сума','number','','min="0"')+
+ input('rate','Річна ставка %','number','0','min="0"')+
+ input('payment','Щомісячний платіж','number','0','min="0"')+
+ input('date','Наступна дата платежу','date',today()),
+ f=>{db.debts.push({id:Date.now(),...f,amount:+f.amount,rate:+f.rate,payment:+f.payment});save()}
+ );
+}
+function addAsset(){
+ ask('Новий актив',
+ input('name','Назва')+
+ '<label>Тип</label><select name="type"><option>Готівка / картка</option><option>Депозит</option><option>Автомобіль</option><option>Нерухомість</option><option>Інше</option></select>'+
+ input('value','Вартість','number','','min="0"'),
+ f=>{db.assets.push({id:Date.now(),...f,value:+f.value});save()}
+ );
+}
+function addEvent(){
+ ask('Подія календаря',
+ input('title','Назва')+
+ input('date','Дата','date',today())+
+ input('amount','Сума','number','0','min="0"')+
+ '<label>Тип</label><select name="type"><option>Нагадування</option><option>Очікуваний дохід</option><option>Планова витрата</option></select>',
+ f=>{db.events.push({id:Date.now(),...f,amount:+f.amount});save()}
+ );
+}
+function remove(arr,id){
+ if(confirm('Видалити запис?')){db[arr]=db[arr].filter(x=>x.id!==id);save()}
+}
+function paid(id){
+ let x=db.payments.find(a=>a.id===id);
+ x.paid=!x.paid;
+ if(x.paid)db.tx.unshift({id:Date.now(),type:'expense',title:x.title,category:x.category,amount:x.amount,date:today()});
+ save();
+}
+function contribute(id){
+ let g=db.goals.find(x=>x.id===id);
+ let n=Number(prompt('Сума поповнення'));
+ if(n>0){g.current+=n;db.tx.unshift({id:Date.now(),type:'expense',title:'Поповнення цілі: '+g.name,category:'Заощадження',amount:n,date:today()});save()}
+}
+function render(){
+ let tx=db.tx.filter(x=>x.date.startsWith(month()));
+ let inc=tx.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0);
+ let exp=tx.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
+ let balance=db.tx.reduce((s,x)=>s+(x.type==='income'?x.amount:-x.amount),0);
+ let unpaid=db.payments.filter(x=>!x.paid).reduce((s,x)=>s+x.amount,0);
+ let days=new Date(new Date().getFullYear(),new Date().getMonth()+1,0).getDate()-new Date().getDate()+1;
+ let left=inc-exp-unpaid;
+ $('balance').textContent=money(balance);
+ $('income').textContent=money(inc);
+ $('expense').textContent=money(exp);
+ $('remaining').textContent=money(left);
+ $('daily').textContent=money(Math.max(0,left/days));
+ $('warning').innerHTML=left<0?'<div class="notice">Увага! Заплановані платежі та витрати перевищують доходи.</div>':'<p class="muted">Несплачені регулярні платежі: '+money(unpaid)+'</p>';
+ $('recent').innerHTML=db.tx.slice(0,5).map(txRow).join('')||'<div class="empty">Додай першу операцію</div>';
+ $('operationsList').innerHTML=db.tx.map(txRow).join('')||'<div class="empty">Операцій поки немає</div>';
+ $('paymentsList').innerHTML=db.payments.map(x=>'<div class="item"><div class="row"><b>'+x.title+'</b><b>'+money(x.amount)+'</b></div><small>'+x.category+' · '+x.due+' · '+x.repeat+'</small><div class="actions"><button class="secondary" onclick="paid('+x.id+')">'+(x.paid?'Позначити несплаченим':'Позначити сплаченим')+'</button><button class="secondary" onclick="addRecurring('+x.id+')">Редагувати</button><button class="danger" onclick="remove(\'payments\','+x.id+')">Видалити</button></div></div>').join('')||'<div class="empty">Платежів поки немає</div>';
+ $('goalsList').innerHTML=db.goals.map(goalRow).join('')||'<div class="empty">Додай свою першу ціль</div>';
+ $('homeGoals').innerHTML=db.goals.slice(0,3).map(g=>g.name+' — '+money(g.current)+' / '+money(g.target)).join('<br>')||'Цілей поки немає';
+ $('debtsList').innerHTML=db.debts.map(x=>'<div class="card"><b>'+x.name+'</b><p>'+money(x.amount)+' · '+(x.kind==='owe'?'Я винен':'Мені винні')+'</p><small>Ставка '+x.rate+'% · Платіж '+money(x.payment)+'</small><div class="actions"><button class="danger" onclick="remove(\'debts\','+x.id+')">Видалити</button></div></div>').join('')||'<div class="empty">Боргів поки немає</div>';
+ let assets=db.assets.reduce((s,x)=>s+x.value,0);
+ let owed=db.debts.filter(x=>x.kind==='owed').reduce((s,x)=>s+x.amount,0);
+ let owe=db.debts.filter(x=>x.kind==='owe').reduce((s,x)=>s+x.amount,0);
+ $('netWorth').textContent=money(assets+owed-owe);
+ $('capitalInfo').textContent='Активи '+money(assets)+' · Мені винні '+money(owed)+' · Мої борги '+money(owe);
+ $('assetsList').innerHTML=db.assets.map(x=>'<div class="card row"><span>'+x.name+'<small style="display:block">'+x.type+'</small></span><b>'+money(x.value)+'</b><button class="danger" onclick="remove(\'assets\','+x.id+')">✕</button></div>').join('')||'<div class="empty">Активів поки немає</div>';
+ $('eventsList').innerHTML=db.events.sort((a,b)=>a.date.localeCompare(b.date)).map(x=>'<div class="item row"><span>'+x.date+'<br>'+x.title+'</span><b>'+money(x.amount)+'</b><button class="danger" onclick="remove(\'events\','+x.id+')">✕</button></div>').join('')||'<div class="empty">Подій поки немає</div>';
+ $('currency').value=db.currency;
+ renderReports();
+}
+function txRow(x){
+ return '<div class="item row"><span>'+x.title+'<small style="display:block">'+x.category+' · '+x.date+'</small></span><span class="'+(x.type==='income'?'green':'red')+'">'+(x.type==='income'?'+':'−')+money(x.amount)+'<br><button class="danger" onclick="remove(\'tx\','+x.id+')">✕</button></span></div>';
+}
+function goalRow(g){
+ let p=Math.min(100,g.current/g.target*100||0);
+ return '<div class="card"><div class="row"><b>'+g.name+'</b><b>'+p.toFixed(0)+'%</b></div><div class="bar"><div style="width:'+p+'%"></div></div>'+money(g.current)+' / '+money(g.target)+'<div class="actions"><button onclick="contribute('+g.id+')">＋ Поповнити</button><button class="secondary" onclick="addGoal('+g.id+')">Редагувати</button><button class="danger" onclick="remove(\'goals\','+g.id+')">✕</button></div></div>';
+}
+function renderReports(){
+ let n=Number($('period').value||3),rows=[];
+ for(let i=n-1;i>=0;i--){
+  let d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);
+  let m=d.toISOString().slice(0,7),a=db.tx.filter(x=>x.date.startsWith(m));
+  let inc=a.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0);
+  let exp=a.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
+  rows.push('<div class="item row"><b>'+m+'</b><span><span class="green">+'+money(inc)+'</span><br><span class="red">−'+money(exp)+'</span></span></div>');
+ }
+ $('reportList').innerHTML=rows.join('');
+ let cats={};
+ db.tx.filter(x=>x.type==='expense'&&x.date.startsWith(month())).forEach(x=>cats[x.category]=(cats[x.category]||0)+x.amount);
+ $('categories').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(x=>'<div class="item row">'+x[0]+'<b>'+money(x[1])+'</b></div>').join('')||'Поки немає даних';
+}
+function changeCurrency(){db.currency=$('currency').value;save()}
+function backup(){
+ let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'});
+ let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='FinControl-backup.json';a.click();
+}
+function restore(e){
+ let file=e.target.files[0];if(!file)return;
+ let r=new FileReader();r.onload=()=>{try{db=JSON.parse(r.result);save();alert('Дані відновлено')}catch(_){alert('Помилка файлу')}};r.readAsText(file);
+}
+function resetData(){
+ if(confirm('Видалити всі дані?')){
+  localStorage.removeItem(KEY);
+  db={tx:[],payments:[],goals:[],debts:[],assets:[],events:[],currency:'UAH'};
+  render();
+ }
+}
+render();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js")
+      .catch(error => console.error("Service Worker:", error));
+  });
+}
+</script>
+</body>
+</html>
